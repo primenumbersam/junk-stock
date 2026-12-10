@@ -1,0 +1,12 @@
+.env
+.venv/
+/data/
+/output/
+docs_cache/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+hugo-site/public/
+hugo-site/resources/
+hugo-site/.hugo_build.lock
+plan.md

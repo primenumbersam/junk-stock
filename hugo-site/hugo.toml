@@ -1,0 +1,4 @@
+baseURL = "/"
+locale = "ko-kr"
+title = "코닥 vs 나닥 잡주 추적기"
+disableKinds = ["taxonomy", "term", "RSS", "sitemap"]

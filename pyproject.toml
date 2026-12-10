@@ -1,0 +1,19 @@
+[project]
+name = "lab-kr-junk"
+version = "0.1.0"
+description = "KOSDAQ vs NASDAQ Junk Stock Tracker"
+requires-python = ">=3.11"
+dependencies = [
+    "finance-datareader",
+    "opendartreader",
+    "yfinance",
+    "pandas",
+    "requests",
+    "python-dotenv",
+    "lxml",
+    "beautifulsoup4",
+    "pytest",
+]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]

@@ -1,0 +1,673 @@
+{{ define "main" }}
+{{- $pooled := hugo.Data.pooled_top20 -}}
+{{- $kr := hugo.Data.ranking_kosdaq -}}
+{{- $us := hugo.Data.ranking_nasdaq -}}
+
+<header class="sw-masthead">
+  <div>
+    <p class="sw-kicker">Junk Stock Monitor</p>
+    <h1 class="sw-title">코닥 vs 나닥 잡주 추적기</h1>
+    <p class="sw-subtitle">KOSDAQ · NASDAQ 현역 보통주 부실 지수</p>
+  </div>
+  <div class="sw-kpi-grid">
+    <div class="sw-kpi">
+      <div class="sw-kpi-label">Updated</div>
+      <div class="sw-kpi-val">{{ $pooled.updated_at }}</div>
+    </div>
+    <div class="sw-kpi">
+      <div class="sw-kpi-label">Window</div>
+      <div class="sw-kpi-val">{{ $pooled.start_date }}</div>
+    </div>
+    <div class="sw-kpi">
+      <div class="sw-kpi-label">KOSDAQ</div>
+      <div class="sw-kpi-val" style="color: var(--cobalt);">{{ $kr.count }}</div>
+    </div>
+    <div class="sw-kpi">
+      <div class="sw-kpi-label">NASDAQ</div>
+      <div class="sw-kpi-val" style="color: var(--red);">{{ $us.count }}</div>
+    </div>
+  </div>
+</header>
+
+<section class="sw-controls">
+  <div class="sw-controls-head">
+    <span class="sw-section-label">Factor Weights — Auto Normalized</span>
+    <button id="reset-weights-btn" class="sw-btn" type="button">기본 가중치 복원</button>
+  </div>
+  <div class="sw-sliders">
+    <div class="sw-slider-item is-red">
+      <div class="sw-slider-head">
+        <span>가격 급변동성 (Price)</span>
+        <span id="val-price">40.0%</span>
+      </div>
+      <input type="range" id="w-price" min="0" max="100" value="40">
+    </div>
+    <div class="sw-slider-item is-cobalt">
+      <div class="sw-slider-head">
+        <span>재무 불건전성 (Financial)</span>
+        <span id="val-financial">40.0%</span>
+      </div>
+      <input type="range" id="w-financial" min="0" max="100" value="40">
+    </div>
+    <div class="sw-slider-item is-ochre">
+      <div class="sw-slider-head">
+        <span>지배구조·불투명성 (Governance)</span>
+        <span id="val-governance">20.0%</span>
+      </div>
+      <input type="range" id="w-governance" min="0" max="100" value="20">
+    </div>
+  </div>
+</section>
+
+<nav class="sw-tabs" role="tablist">
+  <button class="sw-tab is-active" data-tab="pooled" type="button">통합 잡주 Top20</button>
+  <button class="sw-tab" data-tab="kosdaq" type="button">KOSDAQ 잡주100 ({{ $kr.count }})</button>
+  <button class="sw-tab" data-tab="nasdaq" type="button">NASDAQ 잡주100 ({{ $us.count }})</button>
+</nav>
+
+<section id="view-pooled">
+  <div class="sw-grid-2">
+    <div class="sw-panel">
+      <div class="sw-panel-head">
+        <h2 class="sw-panel-title">3D Scatter Plot (X: 가격 · Y: 재무불건전성 · Z: 불투명성)</h2>
+        <div class="sw-legend-inline">
+          <span><i class="sw-dot is-cobalt"></i>KOSDAQ</span>
+          <span><i class="sw-dot is-red"></i>NASDAQ</span>
+        </div>
+      </div>
+      <div id="chart-pooled-3d" class="sw-chart-3d"></div>
+    </div>
+    <div class="sw-panel">
+      <div class="sw-panel-head">
+        <h2 class="sw-panel-title">20종목 통합 가중 순위 (실시간)</h2>
+        <span class="sw-section-label">Click row for detail</span>
+      </div>
+      <div id="chart-pooled-bar" class="sw-chart-bar"></div>
+    </div>
+  </div>
+  <div class="sw-panel">
+    <div class="sw-panel-head">
+      <h2 class="sw-panel-title">10대 코닥 vs 10대 나닥 통합 비교표</h2>
+      <span class="sw-section-label">Pooled 20 · Min-Max Normalized</span>
+    </div>
+    <div class="sw-table-wrap">
+      <table class="sw-table">
+        <thead>
+          <tr>
+            <th data-table="pooled" data-sort="live_rank">통합순위<span class="sw-sort-arrow"></span></th>
+            <th data-table="pooled" data-sort="market">시장 (순위)<span class="sw-sort-arrow"></span></th>
+            <th data-table="pooled" data-sort="name">종목<span class="sw-sort-arrow"></span></th>
+            <th data-table="pooled" data-sort="live_pool">통합점수<span class="sw-sort-arrow"></span></th>
+            <th data-table="pooled" data-sort="live_mkt">시장점수<span class="sw-sort-arrow"></span></th>
+            <th data-table="pooled" data-sort="latest_close">종가<span class="sw-sort-arrow"></span></th>
+            <th data-table="pooled" data-sort="ann_vol_20d">20일변동성<span class="sw-sort-arrow"></span></th>
+            <th data-table="pooled" data-sort="consec_op_loss_years">연속영업적자<span class="sw-sort-arrow"></span></th>
+            <th data-table="pooled" data-sort="negative_equity">완전자본잠식<span class="sw-sort-arrow"></span></th>
+            <th data-table="pooled" data-sort="share_dilution_2y">주식수희석(2y)<span class="sw-sort-arrow"></span></th>
+            <th data-table="pooled" data-sort="reverse_splits_2y">역분할/병합<span class="sw-sort-arrow"></span></th>
+            <th data-table="pooled" data-sort="audit_delist_hits">감사/상폐공시<span class="sw-sort-arrow"></span></th>
+          </tr>
+        </thead>
+        <tbody id="tbody-pooled"></tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<section id="view-kosdaq" class="sw-hidden">
+  <div class="sw-panel">
+    <div class="sw-panel-head">
+      <h2 class="sw-panel-title">KOSDAQ 상위 15종목 가중 부실 지수</h2>
+      <span class="sw-section-label">Intra-Market Percentile</span>
+    </div>
+    <div id="chart-kr-bar" class="sw-chart-bar-tall"></div>
+  </div>
+  <div class="sw-panel">
+    <div class="sw-panel-head">
+      <h2 class="sw-panel-title">KOSDAQ 순위표 (상위 100종목 / 검색 시 전체)</h2>
+      <input id="search-kr" class="sw-search" type="search" placeholder="티커 또는 종목명 검색...">
+    </div>
+    <div class="sw-table-wrap">
+      <table class="sw-table">
+        <thead>
+          <tr>
+            <th data-table="kosdaq" data-sort="live_rank">순위<span class="sw-sort-arrow"></span></th>
+            <th data-table="kosdaq" data-sort="name">종목<span class="sw-sort-arrow"></span></th>
+            <th data-table="kosdaq" data-sort="live_score">종합점수<span class="sw-sort-arrow"></span></th>
+            <th data-table="kosdaq" data-sort="d_price">가격변동성<span class="sw-sort-arrow"></span></th>
+            <th data-table="kosdaq" data-sort="d_financial">재무불건전성<span class="sw-sort-arrow"></span></th>
+            <th data-table="kosdaq" data-sort="d_governance">불투명성<span class="sw-sort-arrow"></span></th>
+            <th data-table="kosdaq" data-sort="latest_close">종가<span class="sw-sort-arrow"></span></th>
+            <th data-table="kosdaq" data-sort="ann_vol_20d">20일변동성<span class="sw-sort-arrow"></span></th>
+            <th data-table="kosdaq" data-sort="consec_op_loss_years">연속적자<span class="sw-sort-arrow"></span></th>
+            <th data-table="kosdaq" data-sort="debt_ratio">부채비율<span class="sw-sort-arrow"></span></th>
+            <th data-table="kosdaq" data-sort="audit_delist_hits">감사/상폐<span class="sw-sort-arrow"></span></th>
+          </tr>
+        </thead>
+        <tbody id="tbody-kr"></tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<section id="view-nasdaq" class="sw-hidden">
+  <div class="sw-panel">
+    <div class="sw-panel-head">
+      <h2 class="sw-panel-title">NASDAQ 상위 15종목 가중 부실 지수</h2>
+      <span class="sw-section-label">Intra-Market Percentile</span>
+    </div>
+    <div id="chart-us-bar" class="sw-chart-bar-tall"></div>
+  </div>
+  <div class="sw-panel">
+    <div class="sw-panel-head">
+      <h2 class="sw-panel-title">NASDAQ 순위표 (상위 100종목 / 검색 시 전체)</h2>
+      <input id="search-us" class="sw-search" type="search" placeholder="티커 또는 종목명 검색...">
+    </div>
+    <div class="sw-table-wrap">
+      <table class="sw-table">
+        <thead>
+          <tr>
+            <th data-table="nasdaq" data-sort="live_rank">순위<span class="sw-sort-arrow"></span></th>
+            <th data-table="nasdaq" data-sort="name">종목<span class="sw-sort-arrow"></span></th>
+            <th data-table="nasdaq" data-sort="live_score">종합점수<span class="sw-sort-arrow"></span></th>
+            <th data-table="nasdaq" data-sort="d_price">가격변동성<span class="sw-sort-arrow"></span></th>
+            <th data-table="nasdaq" data-sort="d_financial">재무불건전성<span class="sw-sort-arrow"></span></th>
+            <th data-table="nasdaq" data-sort="d_governance">불투명성<span class="sw-sort-arrow"></span></th>
+            <th data-table="nasdaq" data-sort="latest_close">종가<span class="sw-sort-arrow"></span></th>
+            <th data-table="nasdaq" data-sort="ann_vol_20d">20일변동성<span class="sw-sort-arrow"></span></th>
+            <th data-table="nasdaq" data-sort="consec_op_loss_years">연속적자<span class="sw-sort-arrow"></span></th>
+            <th data-table="nasdaq" data-sort="negative_equity">완전자본잠식<span class="sw-sort-arrow"></span></th>
+            <th data-table="nasdaq" data-sort="audit_delist_hits">감사/상폐<span class="sw-sort-arrow"></span></th>
+          </tr>
+        </thead>
+        <tbody id="tbody-us"></tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<footer class="sw-footer">
+  <p style="margin: 0;">순수 3차원 요인 모델 기반(시가총액 보정 없음) · 거래정지 종목 및 NASDAQ 외국법인(20-F) 제외 · 종목 행 또는 3D 점 클릭 시 상세 레이더 차트 표시
+  </p>
+  <p class="sw-copyright">© 2026 삼순동순. All rights reserved.</p>
+</footer>
+
+<div id="detail-modal" class="sw-modal-backdrop sw-hidden" role="dialog" aria-modal="true">
+  <div class="sw-modal">
+    <div class="sw-modal-head">
+      <div>
+        <div id="modal-badges" style="margin-bottom: 6px;"></div>
+        <h3 id="modal-title" style="margin: 0; font-size: 1.25rem; font-weight: 800; letter-spacing: -0.02em;"></h3>
+      </div>
+      <button id="modal-close" class="sw-btn" type="button">닫기 (ESC)</button>
+    </div>
+    <div class="sw-modal-grid">
+      <div>
+        <div id="chart-modal-radar" class="sw-radar"></div>
+        <div id="modal-scores"
+          style="font-size: 0.82rem; font-weight: 600; text-align: center; color: var(--ink-muted);"></div>
+      </div>
+      <div class="sw-detail-cards" id="modal-cards"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+  document.addEventListener("DOMContentLoaded", function () {
+    const pooledRaw = {{ $pooled | jsonify | safeJS
+  }};
+  const krRaw = {{ $kr | jsonify | safeJS }};
+  const usRaw = {{ $us | jsonify | safeJS }};
+
+  const pooledData = (pooledRaw && pooledRaw.stocks) ? pooledRaw.stocks : [];
+  const krData = (krRaw && krRaw.stocks) ? krRaw.stocks : [];
+  const usData = (usRaw && usRaw.stocks) ? usRaw.stocks : [];
+
+  const COLORS = {
+    red: "#E02424",
+    cobalt: "#1F4E79",
+    ochre: "#C48A00",
+    ink: "#141414",
+    hair: "#E2E0DA",
+    muted: "#66645E"
+  };
+
+  const sliderP = document.getElementById("w-price");
+  const sliderF = document.getElementById("w-financial");
+  const sliderG = document.getElementById("w-governance");
+  const labelP = document.getElementById("val-price");
+  const labelF = document.getElementById("val-financial");
+  const labelG = document.getElementById("val-governance");
+
+  const searchKr = document.getElementById("search-kr");
+  const searchUs = document.getElementById("search-us");
+
+  const chart3d = echarts.init(document.getElementById("chart-pooled-3d"));
+  const chartPooledBar = echarts.init(document.getElementById("chart-pooled-bar"));
+  const chartKrBar = echarts.init(document.getElementById("chart-kr-bar"));
+  const chartUsBar = echarts.init(document.getElementById("chart-us-bar"));
+  const chartRadar = echarts.init(document.getElementById("chart-modal-radar"));
+
+  let activeTab = "pooled";
+  const sortState = {
+    pooled: { key: "live_rank", dir: "asc" },
+    kosdaq: { key: "live_rank", dir: "asc" },
+    nasdaq: { key: "live_rank", dir: "asc" }
+  };
+
+  function sortRows(rows, key, dir) {
+    const mult = dir === "asc" ? 1 : -1;
+    return [...rows].sort((a, b) => {
+      const va = a[key];
+      const vb = b[key];
+      const aMissing = va === null || va === undefined || Number.isNaN(va);
+      const bMissing = vb === null || vb === undefined || Number.isNaN(vb);
+      if (aMissing && bMissing) return 0;
+      if (aMissing) return 1;
+      if (bMissing) return -1;
+      if (typeof va === "boolean" || typeof vb === "boolean") {
+        return ((va ? 1 : 0) - (vb ? 1 : 0)) * mult;
+      }
+      if (typeof va === "string" || typeof vb === "string") {
+        return String(va).localeCompare(String(vb), "ko") * mult;
+      }
+      return (Number(va) - Number(vb)) * mult;
+    });
+  }
+
+  function updateSortHeaders(tableKey) {
+    const st = sortState[tableKey];
+    document.querySelectorAll(`th[data-table="${tableKey}"]`).forEach(th => {
+      const isMatch = th.dataset.sort === st.key;
+      th.classList.toggle("is-sorted", isMatch);
+      const arrow = th.querySelector(".sw-sort-arrow");
+      if (arrow) arrow.textContent = isMatch ? (st.dir === "asc" ? "▲" : "▼") : "";
+    });
+  }
+
+  const stockIndex = new Map();
+  [...krData, ...usData, ...pooledData].forEach(s => {
+    stockIndex.set(`${s.market}:${s.ticker}`, s);
+  });
+
+  function esc(v) {
+    return String(v ?? "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  function fmtNum(v, digits = 1) {
+    return v === null || v === undefined ? "-" : Number(v).toFixed(digits);
+  }
+
+  function fmtPct(v) {
+    return v === null || v === undefined ? "-" : (Number(v) * 100).toFixed(1) + "%";
+  }
+
+  function fmtPrice(s) {
+    if (s.latest_close === null || s.latest_close === undefined) return "-";
+    return s.market === "KOSDAQ"
+      ? Number(s.latest_close).toLocaleString("ko-KR") + "원"
+      : "$" + Number(s.latest_close).toFixed(s.latest_close < 1 ? 3 : 2);
+  }
+
+  function getWeights() {
+    const rp = parseFloat(sliderP.value);
+    const rf = parseFloat(sliderF.value);
+    const rg = parseFloat(sliderG.value);
+    const sum = rp + rf + rg;
+    const wP = sum === 0 ? 0.34 : rp / sum;
+    const wF = sum === 0 ? 0.33 : rf / sum;
+    const wG = sum === 0 ? 0.33 : rg / sum;
+    labelP.textContent = (wP * 100).toFixed(1) + "%";
+    labelF.textContent = (wF * 100).toFixed(1) + "%";
+    labelG.textContent = (wG * 100).toFixed(1) + "%";
+    return { wP, wF, wG };
+  }
+
+  function marketScore(s, w) {
+    const hasGov = s.audit_delist_hits !== null && s.audit_delist_hits !== undefined;
+    if (hasGov) {
+      return (s.d_price * w.wP) + (s.d_financial * w.wF) + (s.d_governance * w.wG);
+    }
+    const pf = w.wP + w.wF;
+    return pf > 0 ? ((s.d_price * w.wP) + (s.d_financial * w.wF)) / pf : 0;
+  }
+
+  function renderStackedBar(chart, rows, w, isPooled) {
+    const isMobile = window.innerWidth <= 640;
+    const top = rows.slice(0, isPooled ? 20 : 15);
+    const keyP = isPooled ? "pooled_price" : "d_price";
+    const keyF = isPooled ? "pooled_financial" : "d_financial";
+    const keyG = isPooled ? "pooled_governance" : "d_governance";
+    const maxNameLen = isMobile ? 10 : 16;
+
+    chart.setOption({
+      tooltip: { trigger: "axis", axisPointer: { type: "shadow" } },
+      legend: {
+        data: ["가격 급변동성", "재무 불건전성", "지배구조·불투명성"],
+        bottom: 0,
+        textStyle: { color: COLORS.ink, fontSize: isMobile ? 10 : 11 }
+      },
+      grid: { left: "2%", right: "4%", top: 10, bottom: 36, containLabel: true },
+      xAxis: {
+        type: "value",
+        max: 100,
+        axisLine: { lineStyle: { color: COLORS.ink } },
+        axisLabel: { color: COLORS.muted, fontSize: isMobile ? 10 : 11 },
+        splitLine: { lineStyle: { color: COLORS.hair } }
+      },
+      yAxis: {
+        type: "category",
+        inverse: true,
+        data: top.map(s => `${s.name.slice(0, maxNameLen)} (${s.ticker})`),
+        axisLine: { lineStyle: { color: COLORS.ink } },
+        axisTick: { show: false },
+        axisLabel: { fontSize: isMobile ? 10 : 11, color: COLORS.ink }
+      },
+      series: [
+        {
+          name: "가격 급변동성",
+          type: "bar",
+          stack: "total",
+          itemStyle: { color: COLORS.red },
+          data: top.map(s => +(s[keyP] * w.wP).toFixed(2))
+        },
+        {
+          name: "재무 불건전성",
+          type: "bar",
+          stack: "total",
+          itemStyle: { color: COLORS.cobalt },
+          data: top.map(s => +(s[keyF] * w.wF).toFixed(2))
+        },
+        {
+          name: "지배구조·불투명성",
+          type: "bar",
+          stack: "total",
+          itemStyle: { color: COLORS.ochre },
+          data: top.map(s => +(s[keyG] * w.wG).toFixed(2))
+        }
+      ]
+    });
+  }
+
+  function renderPooled(w) {
+    const scored = pooledData.map(s => {
+      const livePool = (s.pooled_price * w.wP) + (s.pooled_financial * w.wF) + (s.pooled_governance * w.wG);
+      const liveMkt = marketScore(s, w);
+      return { ...s, live_pool: livePool, live_mkt: liveMkt };
+    }).sort((a, b) => b.live_pool - a.live_pool)
+      .map((s, idx) => ({ ...s, live_rank: idx + 1 }));
+
+    const krPts = [];
+    const usPts = [];
+    scored.forEach(s => {
+      const pt = {
+        value: [s.pooled_price, s.pooled_financial, s.pooled_governance, s.live_pool, s.live_rank],
+        name: `${s.name} (${s.ticker})`,
+        market: s.market,
+        ticker: s.ticker,
+        symbolSize: Math.max(10, Math.min(26, 8 + s.live_pool * 0.24))
+      };
+      if (s.market === "KOSDAQ") krPts.push(pt);
+      else usPts.push(pt);
+    });
+
+    chart3d.setOption({
+      tooltip: {
+        formatter: function (p) {
+          const v = p.data.value;
+          return `<strong>${esc(p.data.name)}</strong> [${esc(p.data.market)}]<br>`
+            + `통합순위: #${v[4]} (점수 ${v[3].toFixed(1)})<br>`
+            + `가격: ${v[0].toFixed(1)} / 재무불건전성: ${v[1].toFixed(1)} / 불투명성: ${v[2].toFixed(1)}`;
+        }
+      },
+      legend: { data: ["KOSDAQ", "NASDAQ"], top: 2, textStyle: { color: COLORS.ink, fontSize: 11 } },
+      xAxis3D: { name: "가격", type: "value", min: 0, max: 100 },
+      yAxis3D: { name: "재무불건전성", type: "value", min: 0, max: 100 },
+      zAxis3D: { name: "불투명성", type: "value", min: 0, max: 100 },
+      grid3D: {
+        boxWidth: 95,
+        boxDepth: 95,
+        boxHeight: 80,
+        viewControl: { autoRotate: false, distance: window.innerWidth <= 640 ? 255 : 215 },
+        axisLine: { lineStyle: { color: COLORS.ink, width: 1.5 } },
+        splitLine: { lineStyle: { color: COLORS.hair } },
+        axisLabel: { color: COLORS.muted, fontSize: 10 }
+      },
+      series: [
+        {
+          name: "KOSDAQ",
+          type: "scatter3D",
+          itemStyle: { color: COLORS.cobalt, borderColor: COLORS.ink, borderWidth: 0.8 },
+          data: krPts
+        },
+        {
+          name: "NASDAQ",
+          type: "scatter3D",
+          itemStyle: { color: COLORS.red, borderColor: COLORS.ink, borderWidth: 0.8 },
+          data: usPts
+        }
+      ]
+    });
+
+    renderStackedBar(chartPooledBar, scored, w, true);
+    updateSortHeaders("pooled");
+    const tableRows = sortRows(scored, sortState.pooled.key, sortState.pooled.dir);
+
+    document.getElementById("tbody-pooled").innerHTML = tableRows.map(s => {
+      const tagCls = s.market === "KOSDAQ" ? "is-kr" : "is-us";
+      return `<tr data-key="${esc(s.market)}:${esc(s.ticker)}">
+        <td><strong>#${s.live_rank}</strong></td>
+        <td><span class="sw-tag ${tagCls}">${esc(s.market)} #${s.market_rank}</span></td>
+        <td><strong>${esc(s.name)}</strong> (${esc(s.ticker)})</td>
+        <td><strong>${s.live_pool.toFixed(1)}</strong></td>
+        <td>${s.live_mkt.toFixed(1)}</td>
+        <td>${esc(fmtPrice(s))}</td>
+        <td>${esc(fmtPct(s.ann_vol_20d))}</td>
+        <td>${s.consec_op_loss_years ?? "-"}년</td>
+        <td>${s.negative_equity ? '<span class="sw-tag is-warn">잠식</span>' : "No"}</td>
+        <td>${esc(fmtPct(s.share_dilution_2y))}</td>
+        <td>${s.reverse_splits_2y ?? "-"}</td>
+        <td>${s.audit_delist_hits ?? "-"}</td>
+      </tr>`;
+    }).join("");
+  }
+
+  function renderMarket(marketKey, tableKey, rawList, chart, tbodyId, query, w) {
+    const scored = rawList.map(s => ({ ...s, live_score: marketScore(s, w) }))
+      .sort((a, b) => b.live_score - a.live_score)
+      .map((s, idx) => ({ ...s, live_rank: idx + 1 }));
+
+    renderStackedBar(chart, scored, w, false);
+
+    const q = (query || "").trim().toLowerCase();
+    const filtered = q
+      ? scored.filter(s => s.ticker.toLowerCase().includes(q) || s.name.toLowerCase().includes(q))
+      : scored;
+    updateSortHeaders(tableKey);
+    const rows = sortRows(filtered, sortState[tableKey].key, sortState[tableKey].dir).slice(0, 100);
+
+    document.getElementById(tbodyId).innerHTML = rows.map(s => {
+      const lastCol = marketKey === "KOSDAQ"
+        ? fmtPct(s.debt_ratio)
+        : (s.negative_equity ? '<span class="sw-tag is-warn">잠식</span>' : "No");
+      return `<tr data-key="${esc(s.market)}:${esc(s.ticker)}">
+        <td><strong>#${s.live_rank}</strong></td>
+        <td><strong>${esc(s.name)}</strong> (${esc(s.ticker)})</td>
+        <td><strong>${s.live_score.toFixed(1)}</strong></td>
+        <td>${fmtNum(s.d_price)}</td>
+        <td>${fmtNum(s.d_financial)}</td>
+        <td>${fmtNum(s.d_governance)}</td>
+        <td>${esc(fmtPrice(s))}</td>
+        <td>${esc(fmtPct(s.ann_vol_20d))}</td>
+        <td>${s.consec_op_loss_years ?? "-"}년</td>
+        <td>${lastCol}</td>
+        <td>${s.audit_delist_hits ?? "-"}</td>
+      </tr>`;
+    }).join("");
+  }
+
+  function renderAll() {
+    const w = getWeights();
+    if (activeTab === "pooled") renderPooled(w);
+    if (activeTab === "kosdaq") renderMarket("KOSDAQ", "kosdaq", krData, chartKrBar, "tbody-kr", searchKr.value, w);
+    if (activeTab === "nasdaq") renderMarket("NASDAQ", "nasdaq", usData, chartUsBar, "tbody-us", searchUs.value, w);
+  }
+
+  function openModal(key) {
+    const s = stockIndex.get(key);
+    if (!s) return;
+    const modal = document.getElementById("detail-modal");
+    const tagCls = s.market === "KOSDAQ" ? "is-kr" : "is-us";
+    const poolText = s.pooled_rank ? ` <span class="sw-tag is-warn">통합 #${s.pooled_rank}</span>` : "";
+    document.getElementById("modal-badges").innerHTML =
+      `<span class="sw-tag ${tagCls}">${esc(s.market)} #${s.market_rank}</span>${poolText}`;
+    document.getElementById("modal-title").textContent = `${s.name} (${s.ticker})`;
+
+    const w = getWeights();
+    const live = marketScore(s, w);
+    document.getElementById("modal-scores").textContent =
+      `시장 종합 ${live.toFixed(1)}점 · 데이터 커버리지 ${(s.data_coverage * 100).toFixed(0)}%`;
+
+    document.getElementById("modal-cards").innerHTML = `
+      <div class="sw-detail-card is-red">
+        <h4>가격 급변동성 (${fmtNum(s.d_price)}점)</h4>
+        <div class="sw-kv-grid">
+          <div class="sw-kv"><span>최신 종가</span>${esc(fmtPrice(s))}</div>
+          <div class="sw-kv"><span>20일 연율화 변동성</span>${esc(fmtPct(s.ann_vol_20d))}</div>
+          <div class="sw-kv"><span>60일 ±15% 급등락</span>${s.abs_ret_15pct_60d ?? "-"}일</div>
+          <div class="sw-kv"><span>250일 거래대금 5배 급등</span>${s.amt_spike_5x_250d ?? "-"}일</div>
+          <div class="sw-kv"><span>2년 역분할/주식병합</span>${s.reverse_splits_2y ?? "-"}건</div>
+        </div>
+      </div>
+      <div class="sw-detail-card is-cobalt">
+        <h4>재무 불건전성 (${fmtNum(s.d_financial)}점)</h4>
+        <div class="sw-kv-grid">
+          <div class="sw-kv"><span>연속 영업적자</span>${s.consec_op_loss_years ?? "-"}년</div>
+          <div class="sw-kv"><span>연속 순손실</span>${s.consec_net_loss_years ?? "-"}년</div>
+          <div class="sw-kv"><span>완전자본잠식</span>${s.negative_equity ? "Yes" : "No"}</div>
+          <div class="sw-kv"><span>자본잠식률(KR)</span>${s.capital_impairment_pct !== null && s.capital_impairment_pct !== undefined ? s.capital_impairment_pct + "%" : "-"}</div>
+          <div class="sw-kv"><span>부채비율(부채/자산)</span>${esc(fmtPct(s.debt_ratio))}</div>
+          <div class="sw-kv"><span>2년 주식수 희석률</span>${esc(fmtPct(s.share_dilution_2y))}</div>
+        </div>
+      </div>
+      <div class="sw-detail-card is-ochre">
+        <h4>지배구조·공시 불투명성 (${fmtNum(s.d_governance)}점)</h4>
+        <div class="sw-kv-grid">
+          <div class="sw-kv"><span>감사·상폐·지연공시</span>${s.audit_delist_hits ?? "-"}건</div>
+          <div class="sw-kv"><span>경영진·최대주주 변동</span>${s.mgmt_change_hits ?? "-"}건</div>
+          <div class="sw-kv"><span>메자닌·유상증자 공시</span>${s.mezzanine_dilution_hits ?? "-"}건</div>
+          <div class="sw-kv"><span>상호·정관 변경</span>${s.name_purpose_hits ?? "-"}건</div>
+        </div>
+      </div>
+    `;
+
+    modal.classList.remove("sw-hidden");
+    setTimeout(() => {
+      chartRadar.resize();
+      chartRadar.setOption({
+        radar: {
+          indicator: [
+            { name: "가격변동성", max: 100 },
+            { name: "재무불건전성", max: 100 },
+            { name: "불투명성", max: 100 }
+          ],
+          axisName: { color: COLORS.ink, fontWeight: 700, fontSize: 11 },
+          splitLine: { lineStyle: { color: COLORS.hair } },
+          axisLine: { lineStyle: { color: COLORS.hair } }
+        },
+        series: [{
+          type: "radar",
+          data: [{
+            value: [s.d_price, s.d_financial, s.d_governance],
+            areaStyle: { color: "rgba(224, 36, 36, 0.16)" },
+            lineStyle: { color: COLORS.red, width: 2 },
+            itemStyle: { color: COLORS.ink }
+          }]
+        }]
+      });
+    }, 20);
+  }
+
+  function closeModal() {
+    document.getElementById("detail-modal").classList.add("sw-hidden");
+  }
+
+  document.querySelectorAll(".sw-tab").forEach(btn => {
+    btn.addEventListener("click", function () {
+      activeTab = this.dataset.tab;
+      document.querySelectorAll(".sw-tab").forEach(b => b.classList.toggle("is-active", b === this));
+      document.getElementById("view-pooled").classList.toggle("sw-hidden", activeTab !== "pooled");
+      document.getElementById("view-kosdaq").classList.toggle("sw-hidden", activeTab !== "kosdaq");
+      document.getElementById("view-nasdaq").classList.toggle("sw-hidden", activeTab !== "nasdaq");
+      renderAll();
+      setTimeout(() => {
+        chart3d.resize();
+        chartPooledBar.resize();
+        chartKrBar.resize();
+        chartUsBar.resize();
+      }, 40);
+    });
+  });
+
+  [sliderP, sliderF, sliderG].forEach(el => el.addEventListener("input", renderAll));
+  searchKr.addEventListener("input", renderAll);
+  searchUs.addEventListener("input", renderAll);
+
+  document.getElementById("reset-weights-btn").addEventListener("click", function () {
+    sliderP.value = 40;
+    sliderF.value = 40;
+    sliderG.value = 20;
+    renderAll();
+  });
+
+  document.querySelectorAll("th[data-sort]").forEach(th => {
+    th.addEventListener("click", function () {
+      const tbl = this.dataset.table;
+      const key = this.dataset.sort;
+      const st = sortState[tbl];
+      if (st.key === key) {
+        st.dir = st.dir === "asc" ? "desc" : "asc";
+      } else {
+        st.key = key;
+        st.dir = (key === "live_rank" || key === "name" || key === "market") ? "asc" : "desc";
+      }
+      renderAll();
+    });
+  });
+
+  ["tbody-pooled", "tbody-kr", "tbody-us"].forEach(id => {
+    document.getElementById(id).addEventListener("click", function (ev) {
+      const tr = ev.target.closest("tr[data-key]");
+      if (tr) openModal(tr.dataset.key);
+    });
+  });
+
+  chart3d.on("click", function (params) {
+    if (params.data && params.data.market && params.data.ticker) {
+      openModal(`${params.data.market}:${params.data.ticker}`);
+    }
+  });
+
+  document.getElementById("modal-close").addEventListener("click", closeModal);
+  document.getElementById("detail-modal").addEventListener("click", function (ev) {
+    if (ev.target === this) closeModal();
+  });
+  document.addEventListener("keydown", function (ev) {
+    if (ev.key === "Escape") closeModal();
+  });
+
+  renderAll();
+  window.addEventListener("resize", () => {
+    chart3d.resize();
+    chartPooledBar.resize();
+    chartKrBar.resize();
+    chartUsBar.resize();
+    chartRadar.resize();
+  });
+});
+</script>
+{{ end }}
