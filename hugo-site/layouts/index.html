@@ -11,23 +11,29 @@
   </div>
   <div class="sw-kpi-grid">
     <div class="sw-kpi">
-      <div class="sw-kpi-label">Updated</div>
+      <div class="sw-kpi-label">갱신일</div>
       <div class="sw-kpi-val">{{ $pooled.updated_at }}</div>
     </div>
     <div class="sw-kpi">
-      <div class="sw-kpi-label">Window</div>
+      <div class="sw-kpi-label">분석 시작일</div>
       <div class="sw-kpi-val">{{ $pooled.start_date }}</div>
     </div>
     <div class="sw-kpi">
-      <div class="sw-kpi-label">KOSDAQ</div>
+      <div class="sw-kpi-label">KOSDAQ 종목수</div>
       <div class="sw-kpi-val" style="color: var(--cobalt);">{{ $kr.count }}</div>
     </div>
     <div class="sw-kpi">
-      <div class="sw-kpi-label">NASDAQ</div>
+      <div class="sw-kpi-label">NASDAQ 종목수</div>
       <div class="sw-kpi-val" style="color: var(--red);">{{ $us.count }}</div>
     </div>
   </div>
 </header>
+
+<nav class="sw-tabs" role="tablist">
+  <button class="sw-tab is-active" data-tab="pooled" type="button">Top20 잡주</button>
+  <button class="sw-tab" data-tab="kosdaq" type="button">KOSDAQ ({{ $kr.count }})</button>
+  <button class="sw-tab" data-tab="nasdaq" type="button">NASDAQ ({{ $us.count }})</button>
+</nav>
 
 <section class="sw-controls">
   <div class="sw-controls-head">
@@ -59,17 +65,13 @@
   </div>
 </section>
 
-<nav class="sw-tabs" role="tablist">
-  <button class="sw-tab is-active" data-tab="pooled" type="button">통합 잡주 Top20</button>
-  <button class="sw-tab" data-tab="kosdaq" type="button">KOSDAQ 잡주100 ({{ $kr.count }})</button>
-  <button class="sw-tab" data-tab="nasdaq" type="button">NASDAQ 잡주100 ({{ $us.count }})</button>
-</nav>
+
 
 <section id="view-pooled">
   <div class="sw-grid-2">
     <div class="sw-panel">
       <div class="sw-panel-head">
-        <h2 class="sw-panel-title">3D Scatter Plot (X: 가격 · Y: 재무불건전성 · Z: 불투명성)</h2>
+        <h2 class="sw-panel-title">3D Plot (X: 가격급변동 · Y: 재무불건전 · Z: 불투명)</h2>
         <div class="sw-legend-inline">
           <span><i class="sw-dot is-cobalt"></i>KOSDAQ</span>
           <span><i class="sw-dot is-red"></i>NASDAQ</span>
@@ -79,8 +81,8 @@
     </div>
     <div class="sw-panel">
       <div class="sw-panel-head">
-        <h2 class="sw-panel-title">20종목 통합 가중 순위 (실시간)</h2>
-        <span class="sw-section-label">Click row for detail</span>
+        <h2 class="sw-panel-title">20종목 통합 순위 (잡주)</h2>
+        <span class="sw-section-label">값이 높을수록 잡주</span>
       </div>
       <div id="chart-pooled-bar" class="sw-chart-bar"></div>
     </div>
@@ -212,12 +214,15 @@
   </div>
 </div>
 
+<script type="application/json" id="data-pooled">{{ $pooled | jsonify | safeJS }}</script>
+<script type="application/json" id="data-kr">{{ $kr | jsonify | safeJS }}</script>
+<script type="application/json" id="data-us">{{ $us | jsonify | safeJS }}</script>
+
 <script>
   document.addEventListener("DOMContentLoaded", function () {
-    const pooledRaw = {{ $pooled | jsonify | safeJS
-  }};
-  const krRaw = {{ $kr | jsonify | safeJS }};
-  const usRaw = {{ $us | jsonify | safeJS }};
+    const pooledRaw = JSON.parse(document.getElementById("data-pooled").textContent || "null");
+    const krRaw = JSON.parse(document.getElementById("data-kr").textContent || "null");
+    const usRaw = JSON.parse(document.getElementById("data-us").textContent || "null");
 
   const pooledData = (pooledRaw && pooledRaw.stocks) ? pooledRaw.stocks : [];
   const krData = (krRaw && krRaw.stocks) ? krRaw.stocks : [];
