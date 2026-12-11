@@ -20,21 +20,29 @@ KOSDAQ과 NASDAQ 상장 보통주 중 가격 급변동성, 재무 부실, 지배
 ## 디렉터리 구조
 
 ```text
-lab-kr-junk/
+junk-stock/
+├── .github/
+│   └── workflows/
+│       └── hugo.yml    # GitHub Pages 자동 빌드·배포 워크플로우
 ├── .venv/              # Python 가상환경
 ├── .env                # OPENDART_API_KEY (커밋 제외)
 ├── pyproject.toml      # 프로젝트 의존성
-├── plan.md             # 설계 결정 및 구현 계획
 ├── README.md           # 프로젝트 소개
 ├── pipeline/           # 데이터 수집·스코어링 모듈
 │   ├── config.py       # 환경변수, 기준일(2025-01-01), 제외 필터
 │   ├── db.py           # SQLite(data/junk.db) 증분 저장소
-│   ├── probe.py        # 시장별 5종목 무작위 추출 프로브
 │   ├── fetch_kr.py     # KOSDAQ 2단계 병렬·증분 수집기
 │   ├── fetch_us.py     # NASDAQ 2단계 증분 수집기
 │   ├── scorer.py       # 윈저라이징, 백분위·통합 3D 스코어러
+│   ├── export_hugo.py  # Hugo 대시보드용 경량 JSON 내보내기
 │   └── run.py          # 파이프라인 CLI 진입점
+├── hugo-site/          # Hugo + ECharts 정적 웹 대시보드
+│   ├── hugo.toml       # Hugo 사이트 설정
+│   ├── content/        # 콘텐츠 마크다운
+│   ├── data/           # 대시보드용 JSON 데이터
+│   ├── layouts/        # HTML 템플릿 및 차트 스크립트
+│   └── static/css/     # 스타일시트 (swiss.css)
 ├── data/               # SQLite 증분 DB (junk.db, 커밋 제외)
-├── output/             # 산출 JSON 및 비교 리포트
+├── output/             # 산출 JSON 및 비교 리포트 (커밋 제외)
 └── tests/              # 단위 테스트
 ```
